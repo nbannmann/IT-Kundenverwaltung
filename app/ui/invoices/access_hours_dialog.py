@@ -68,9 +68,9 @@ class AccessHoursDialog(QDialog):
         self._qt = QSettings(APP_NAME, APP_NAME)
         self.setWindowTitle("Stunden aus Access / SharePoint")
         self._build_ui()
-        from app.ui.window_geometry import restore_window
+        from app.ui.window_geometry import track_window_geometry
 
-        restore_window(
+        track_window_geometry(
             self,
             "access_hours",
             default_size=(900, 640),
@@ -78,12 +78,6 @@ class AccessHoursDialog(QDialog):
         )
         self._init_db_path()
         self._reload_from_worker()
-
-    def closeEvent(self, event) -> None:  # noqa: N802
-        from app.ui.window_geometry import save_window
-
-        save_window(self, "access_hours")
-        super().closeEvent(event)
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)

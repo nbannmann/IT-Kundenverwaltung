@@ -20,7 +20,7 @@ from app.ui.customers.list_page import CustomerListPage
 from app.ui.invoices.list_page import InvoiceListPage
 from app.ui.overview.overview_page import OverviewPage
 from app.ui.settings.settings_page import SettingsPage
-from app.ui.window_geometry import restore_window, save_window
+from app.ui.window_geometry import track_window_geometry
 
 
 def _resolve_app_logo() -> Path | None:
@@ -57,16 +57,12 @@ class MainWindow(QMainWindow):
         self._build_menu()
         self._build_central()
         self._build_status()
-        restore_window(
+        track_window_geometry(
             self,
             "main",
             default_size=(1180, 760),
             min_size=(900, 600),
         )
-
-    def closeEvent(self, event) -> None:  # noqa: N802
-        save_window(self, "main")
-        super().closeEvent(event)
 
     def _apply_logo(self) -> None:
         logo_path = _resolve_app_logo()

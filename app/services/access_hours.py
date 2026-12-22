@@ -117,11 +117,16 @@ def _as_datetime(value) -> datetime:
     raise AccessHoursError(f"Ungültiger Zeitstempel: {value!r}")
 
 
+def _minutes_to_hours(minutes: Decimal) -> Decimal:
+    """Wandelt Minuten in Dezimalstunden: 15 min = 0,25 h."""
+    return (minutes / Decimal("60")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
 def _pause_hours(raw) -> Decimal:
     if raw is None:
         return Decimal("0")
     minutes = Decimal(str(raw).replace(",", "."))
-    return (minutes / Decimal("60")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return _minutes_to_hours(minutes)
 
 
 def refresh_sharepoint_links(db_path: Path | str) -> None:
@@ -361,8 +366,8 @@ class AccessHoursSession:
                     bis = _as_datetime(rs.Fields("Bis").Value)
                     pause_h = _pause_hours(rs.Fields("Pause").Value)
                     minutes = Decimal(str((bis - von).total_seconds() / 60.0))
-                    hours = ((minutes / Decimal("60")) - pause_h).quantize(
-                        Decimal("0.1"), rounding=ROUND_HALF_UP
+                    hours = (_minutes_to_hours(minutes) - pause_h).quantize(
+                        Decimal("0.01"), rounding=ROUND_HALF_UP
                     )
                     if hours <= 0:
                         rs.MoveNext()

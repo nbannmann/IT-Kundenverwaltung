@@ -39,9 +39,9 @@ class BrandingDialog(QDialog):
         self._service = service or SettingsService()
         self.setWindowTitle("Rechnungsvorlage / Branding")
         self._build_ui()
-        from app.ui.window_geometry import restore_window
+        from app.ui.window_geometry import track_window_geometry
 
-        restore_window(
+        track_window_geometry(
             self,
             "branding",
             default_size=(560, 480),
@@ -51,12 +51,6 @@ class BrandingDialog(QDialog):
         self.bg_color.setText(background_color or "#FFFFFF")
         self.bg_image_path.setText(background_image_path)
         self.footer.setPlainText(invoice_footer)
-
-    def closeEvent(self, event) -> None:  # noqa: N802
-        from app.ui.window_geometry import save_window
-
-        save_window(self, "branding")
-        super().closeEvent(event)
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)

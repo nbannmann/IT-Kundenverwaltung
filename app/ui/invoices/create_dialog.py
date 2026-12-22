@@ -33,21 +33,15 @@ class InvoiceCreateDialog(QDialog):
         self._invoice_id: int | None = None
         self.setWindowTitle("Neue Rechnung")
         self._build_ui()
-        from app.ui.window_geometry import restore_window
+        from app.ui.window_geometry import track_window_geometry
 
-        restore_window(
+        track_window_geometry(
             self,
             "invoice_create",
             default_size=(480, 280),
             min_size=(420, 240),
         )
         self._load_customers()
-
-    def closeEvent(self, event) -> None:  # noqa: N802
-        from app.ui.window_geometry import save_window
-
-        save_window(self, "invoice_create")
-        super().closeEvent(event)
 
     def _build_ui(self) -> None:
         layout = QVBoxLayout(self)

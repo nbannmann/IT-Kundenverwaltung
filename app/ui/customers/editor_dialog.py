@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QTableWidget,
     QTableWidgetItem,
     QTextEdit,
@@ -37,7 +38,7 @@ from app.services.customer_service import (
 )
 from app.services.overview_service import OverviewService
 from app.ui.customers.billing_dialog import BillingAddressData, BillingAddressDialog
-from app.ui.window_geometry import restore_window, save_window
+from app.ui.window_geometry import track_window_geometry
 
 STATUS_LABELS = {
     InvoiceStatus.DRAFT: "Entwurf",
@@ -63,21 +64,22 @@ class CustomerEditorDialog(QDialog):
         self._billing = BillingAddressData()
         self.setWindowTitle("Kunde bearbeiten" if customer_id else "Neuer Kunde")
         self._build_ui()
-        restore_window(
+        track_window_geometry(
             self,
             "customer_editor",
-            default_size=(980, 780),
-            min_size=(860, 700),
+            default_size=(1080, 1020),
+            min_size=(900, 760),
         )
         if customer_id is not None:
             self._load(customer_id)
 
-    def closeEvent(self, event) -> None:  # noqa: N802
-        save_window(self, "customer_editor")
-        super().closeEvent(event)
-
     def _build_ui(self) -> None:
-        root = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        body = QWidget()
+        root = QVBoxLayout(body)
 
         master = QGroupBox("Stammdaten")
         form = QFormLayout(master)
@@ -210,7 +212,9 @@ class CustomerEditorDialog(QDialog):
         buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Abbrechen")
         buttons.accepted.connect(self._save)
         buttons.rejected.connect(self.reject)
-        root.addWidget(buttons)
+        scroll.setWidget(body)
+        outer.addWidget(scroll, stretch=1)
+        outer.addWidget(buttons)
 
     def _update_billing_summary(self) -> None:
         if (

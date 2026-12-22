@@ -34,21 +34,15 @@ class InvoiceEmailDialog(QDialog):
         self._draft: EmailDraft | None = None
         self.setWindowTitle("Rechnung per E-Mail (Outlook)")
         self._build_ui()
-        from app.ui.window_geometry import restore_window
+        from app.ui.window_geometry import track_window_geometry
 
-        restore_window(
+        track_window_geometry(
             self,
             "invoice_email",
             default_size=(640, 520),
             min_size=(560, 420),
         )
         self._load()
-
-    def closeEvent(self, event) -> None:  # noqa: N802
-        from app.ui.window_geometry import save_window
-
-        save_window(self, "invoice_email")
-        super().closeEvent(event)
 
     def _build_ui(self) -> None:
         layout = QVBoxLayout(self)

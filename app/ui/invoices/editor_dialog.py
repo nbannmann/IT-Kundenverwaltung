@@ -42,7 +42,7 @@ from app.services.invoice_service import (
     InvoiceServiceError,
     compute_totals,
 )
-from app.ui.window_geometry import restore_window, save_window
+from app.ui.window_geometry import track_window_geometry
 
 ITEM_TYPE_LABELS: dict[InvoiceItemType, str] = {
     InvoiceItemType.HOUR_NORMAL: "Stunden normal",
@@ -78,19 +78,17 @@ class InvoiceEditorDialog(QDialog):
         self._email = None
         self._invoice_id = invoice_id
         self._read_only = False
+        self._rate_normal = Decimal("0.00")
+        self._rate_after_hours = Decimal("0.00")
         self.setWindowTitle(f"Rechnung bearbeiten #{invoice_id}")
         self._build_ui()
-        restore_window(
+        track_window_geometry(
             self,
             "invoice_editor",
             default_size=(1100, 780),
             min_size=(960, 680),
         )
         self._load()
-
-    def closeEvent(self, event) -> None:  # noqa: N802
-        save_window(self, "invoice_editor")
-        super().closeEvent(event)
 
     def _get_export(self):
         if self._export is None:
@@ -237,6 +235,13 @@ class InvoiceEditorDialog(QDialog):
         self.number_label.setText(data.invoice_number)
         self.status_label.setText(data.status.value)
         self.customer_label.setText(data.customer_name)
+        try:
+            self._rate_normal, self._rate_after_hours = self._service.get_customer_rates(
+                data.customer_id
+            )
+        except InvoiceServiceError:
+            self._rate_normal = Decimal("0.00")
+            self._rate_after_hours = Decimal("0.00")
         self.period_start.setDate(self._date_to_qdate(data.period_start))
         self.period_end.setDate(self._date_to_qdate(data.period_end))
         self.invoice_date.setDate(self._date_to_qdate(data.invoice_date))
@@ -273,6 +278,10 @@ class InvoiceEditorDialog(QDialog):
             if enabled
             else QTableWidget.EditTrigger.NoEditTriggers
         )
+        for row in range(self.items_table.rowCount()):
+            type_widget = self.items_table.cellWidget(row, self.COL_TYPE)
+            if isinstance(type_widget, QComboBox):
+                type_widget.setEnabled(enabled)
         if not enabled:
             self.status_label.setText(
                 f"{self.status_label.text()} (nur Lesen – bereits versendet)"
@@ -285,10 +294,13 @@ class InvoiceEditorDialog(QDialog):
         type_combo = QComboBox()
         for itype, label in ITEM_TYPE_LABELS.items():
             type_combo.addItem(label, itype)
+        type_combo.blockSignals(True)
         idx = type_combo.findData(item.item_type)
         if idx >= 0:
             type_combo.setCurrentIndex(idx)
-        type_combo.currentIndexChanged.connect(self._recalc_totals)
+        type_combo.blockSignals(False)
+        type_combo.currentIndexChanged.connect(self._on_type_changed)
+        type_combo.setEnabled(not self._read_only)
         self.items_table.setCellWidget(row, self.COL_TYPE, type_combo)
 
         self._set_text(row, self.COL_DESC, item.description)
@@ -330,6 +342,31 @@ class InvoiceEditorDialog(QDialog):
 
     def _on_item_changed(self, _item: QTableWidgetItem) -> None:
         self._recalc_totals()
+
+    def _on_type_changed(self, _index: int) -> None:
+        combo = self.sender()
+        if not isinstance(combo, QComboBox) or self._read_only:
+            self._recalc_totals()
+            return
+        for row in range(self.items_table.rowCount()):
+            if self.items_table.cellWidget(row, self.COL_TYPE) is combo:
+                self._apply_hour_rate(row, combo.currentData())
+                break
+        self._recalc_totals()
+
+    def _apply_hour_rate(self, row: int, item_type: object) -> None:
+        if item_type == InvoiceItemType.HOUR_NORMAL:
+            rate = self._rate_normal
+        elif item_type == InvoiceItemType.HOUR_AFTER_HOURS:
+            rate = self._rate_after_hours
+        else:
+            return
+        self.items_table.blockSignals(True)
+        self._set_text(row, self.COL_PRICE, f"{Decimal(rate):.2f}")
+        unit = self._cell(row, self.COL_UNIT)
+        if not unit or unit.lower() in {"stk", "stück", "stueck", "std", "h"}:
+            self._set_text(row, self.COL_UNIT, "h")
+        self.items_table.blockSignals(False)
 
     def _cell(self, row: int, col: int) -> str:
         item = self.items_table.item(row, col)
